@@ -1,6 +1,6 @@
 {
-  "name": "BukuKas Mahasiswa — Pengelola Uang Bulanan",
-  "short_name": "BukuKas",
+  "name": "BukuKas Ropik — Pengelola Uang Bulanan",
+  "short_name": "CatatUang",
   "description": "Aplikasi pencatatan keuangan dan budgeting bulanan mahasiswa dari kiriman orang tua.",
   "start_url": "./index.html",
   "display": "standalone",
