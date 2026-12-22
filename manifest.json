@@ -1,7 +1,7 @@
 {
-  "name": "BukuKas Ropik",
+  "name": "BukuKas Mahasiswa — Pengelola Uang Bulanan",
   "short_name": "BukuKas",
-  "description": "Aplikasi pencatatan keuangan dan budgeting bulanan Ropik.",
+  "description": "Aplikasi pencatatan keuangan dan budgeting bulanan mahasiswa dari kiriman orang tua.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#F7F5F0",
