@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bukukas-mahasiswa-v8-clean-csv';
+const CACHE_NAME = 'bukukas-mahasiswa-v9-fix-init';
 const CORE_ASSETS = [
   './',
   './index.html',
