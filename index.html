@@ -571,7 +571,7 @@
                     <button type="button" onclick="setActiveWalletFilter('all')" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-bold transition">Tampilkan Semua</button>
                 </div>
 
-                <!-- Kartu Utama Tabung Bundar Terisi Cairan (Terinspirasi Spendee) -->
+                <!-- Kartu Utama Tabung Bundar Terisi Cairan -->
                 <div class="rounded-[22px] bg-[#1F2221] text-white p-5 shadow-lg border border-slate-800/80 space-y-4">
                     <!-- Header Kartu: Total anggaran > | Bulanan • dari tanggal 1 -->
                     <div class="flex items-center justify-between gap-2">
@@ -763,9 +763,6 @@
                     <div id="walletsListContainer" class="space-y-2.5"></div>
                 </div>
 
-                <!-- Kartu Pencadangan Data & Pengingat 7 Hari -->
-                <div class="spendee-card p-4 space-y-3">
-                    <div class="flex items-start justify-between gap-2">
                 <!-- Kartu Pencadangan Data & Laporan CSV -->
                 <div class="spendee-card p-4 space-y-3">
                     <div class="flex items-start justify-between gap-2">
@@ -863,7 +860,8 @@
          * 1. Tabung bundar animasi cairan anggaran + sisa aman harian.
          * 2. Pencatatan otomatis dengan suara (Web Speech API id-ID) — AUTO SIMPAN.
          * 3. Pindai Struk Otomatis (Client-Side OCR Tesseract.js gratis Rp0) — AUTO SIMPAN.
-         * 4. Tetap menjaga kompatibilitas data lama pada key 'bukukas_mahasiswa_v1'.
+         * 4. Laporan CSV 4 bagian lengkap & terstruktur.
+         * 5. Tetap menjaga kompatibilitas data lama pada key 'bukukas_mahasiswa_v1'.
          * ============================================================================
          */
 
@@ -904,8 +902,7 @@
             meta: {
                 appName: 'BukuKas',
                 firstUsedAt: Date.now(),
-                lastBackupDate: null,
-                snoozedUntil: null
+                lastBackupDate: null
             }
         };
 
@@ -1036,8 +1033,7 @@
                 appData.meta = {
                     appName: parsed?.meta?.appName || 'BukuKas',
                     firstUsedAt: parsed?.meta?.firstUsedAt || Date.now(),
-                    lastBackupDate: parsed?.meta?.lastBackupDate || null,
-                    snoozedUntil: parsed?.meta?.snoozedUntil || null
+                    lastBackupDate: parsed?.meta?.lastBackupDate || null
                 };
 
                 let migrated = false;
@@ -2112,7 +2108,6 @@
                 return;
             }
 
-            // Buka bottom sheet sementara untuk menampilkan progres pemindaian gambar
             const overlay = document.getElementById('quickTxSheetOverlay');
             if (overlay.classList.contains('hidden')) {
                 openQuickTxSheet();
@@ -2174,13 +2169,11 @@
 
                 const parsed = parseIndonesianReceiptText(extractedText);
 
-                // Jika nominal terbaca (> 0), langsung simpan otomatis & tutup sheet tanpa konfirmasi!
                 if (parsed.amount > 0) {
                     saveParsedTransactionAutomatically(parsed, 'struk');
                     return;
                 }
 
-                // Cadangan jika nominal tidak ditemukan di gambar: isi kolom lain & minta user melengkapi nominal
                 setTxSheetMode(parsed.mode);
                 document.getElementById('sheetTxDate').value = parsed.date;
                 document.getElementById('sheetTxNote').value = parsed.note;
@@ -2842,13 +2835,11 @@
         function applyParsedVoiceToSheet(rawTranscript) {
             const parsed = parseIndonesianVoiceTransaction(rawTranscript);
 
-            // Jika nominal terdengar (> 0), langsung simpan otomatis & tutup sheet tanpa konfirmasi!
             if (parsed.amount > 0) {
                 saveParsedTransactionAutomatically(parsed, 'suara');
                 return;
             }
 
-            // Cadangan jika pengguna lupa mengucapkan nominal harga: isi kolom lain & fokus ke input nominal
             setTxSheetMode(parsed.mode);
             document.getElementById('sheetTxDate').value = parsed.date;
             document.getElementById('sheetTxNote').value = parsed.note;
@@ -3219,334 +3210,7 @@
         }
 
         // ============================================================================
-        // SISTEM PENGINGAT BACKUP 7 HARI, EXPORT/IMPORT JSON & CSV
-        // ============================================================================
-
-        function evaluateBackupReminder() {
-            const now = Date.now();
-            const lastBackup = appData.meta.lastBackupDate;
-            const firstUsed = appData.meta.firstUsedAt || now;
-            const snoozedUntil = appData.meta.snoozedUntil;
-            const totalTx = Object.values(appData.months).reduce((sum, m) => sum + (m.transactions?.length || 0), 0);
-
-            const refTime = lastBackup || firstUsed;
-            const daysElapsed = Math.floor(Math.max(0, now - refTime) / (24 * 60 * 60 * 1000));
-            const isOverdue = daysElapsed >= 7;
-
-            const statusSub = document.getElementById('backupStatusSubtitle');
-            const statusBadge = document.getElementById('backupStatusDotBadge');
-
-            if (!lastBackup) {
-                statusSub.textContent = daysElapsed === 0
-                    ? 'Status: Belum pernah dicadangkan (Baru dimulai hari ini)'
-                    : `Status: Belum pernah dicadangkan (${daysElapsed} hari lalu)`;
-            } else {
-                statusSub.textContent = daysElapsed === 0
-                    ? 'Status: Dicadangkan hari ini'
-                    : `Status: Terakhir dicadangkan ${daysElapsed} hari lalu`;
-            }
-
-            if (isOverdue) {
-                statusBadge.textContent = 'Perlu Backup';
-                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amberwarn-light text-amberwarn-dark';
-            } else {
-                statusBadge.textContent = 'Aman';
-                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-spendee-light text-spendee-dark';
-            }
-
-            const banner = document.getElementById('backupReminderBanner');
-            const isSnoozed = snoozedUntil && now < snoozedUntil;
-
-            if (isOverdue && totalTx > 0 && !isSnoozed) {
-                document.getElementById('backupReminderText').textContent =
-                    `Sudah ${Math.max(7, daysElapsed)} hari sejak pencadangan terakhir. Simpan file backup agar catatan kiriman bulanan aman jika cache browser dibersihkan.`;
-                banner.classList.remove('hidden');
-            } else {
-                banner.classList.add('hidden');
-            }
-        }
-
-        function snoozeBackupReminder() {
-            appData.meta.snoozedUntil = Date.now() + SEVEN_DAYS_MS;
-            saveToStorage();
-            document.getElementById('backupReminderBanner').classList.add('hidden');
-            showToast('Pengingat backup ditunda 7 hari.', 'info');
-        }
-
-        function simulateSevenDayReminder() {
-            appData.meta.lastBackupDate = Date.now() - SEVEN_DAYS_MS;
-            appData.meta.snoozedUntil = null;
-            const totalTx = Object.values(appData.months).reduce((sum, m) => sum + (m.transactions?.length || 0), 0);
-            if (totalTx === 0) {
-                const mData = ensureMonthData(activeMonth);
-                mData.transactions.push({
-                    id: 'tx_sim_' + Date.now(),
-                    type: 'income',
-                    amount: 1800000,
-                    date: getTodayDateString(),
-                    incomeSource: 'Kiriman Orang Tua',
-                    wallet: 'rekening',
-                    note: 'Kiriman uang bulanan (contoh simulasi)',
-                    createdAt: Date.now()
-                });
-            }
-            saveToStorage();
-            renderAll();
-            document.getElementById('appShell').scrollTo({ top: 0, behavior: 'smooth' });
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            showToast('Simulasi 7 hari aktif! Lihat banner pengingat di atas.', 'info');
-        }
-
-        function exportBackupJSON(resetTimer = true) {
-            try {
-                if (resetTimer) {
-                    appData.meta.lastBackupDate = Date.now();
-                    appData.meta.snoozedUntil = null;
-                    saveToStorage();
-                }
-                const safeAppFileName = (appData.meta?.appName || 'BukuKas').replace(/[^a-zA-Z0-9_-]/g, '_');
-                const payload = {
-                    app: appData.meta?.appName || 'BukuKas Mahasiswa',
-                    version: '2.3',
-                    exportedAt: new Date().toISOString(),
-                    data: appData
-                };
-                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `${safeAppFileName}_Backup_${getTodayDateString()}.json`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
-                evaluateBackupReminder();
-                showToast('File backup (.JSON) berhasil diunduh!', 'success');
-            } catch (err) {
-                showToast('Gagal mengekspor file backup.', 'error');
-            }
-        }
-
-        function handleImportJsonFile(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (evt) => {
-                try {
-                    const parsed = JSON.parse(evt.target.result);
-                    const importedMonths = parsed?.data?.months || parsed?.months;
-                    if (!importedMonths || typeof importedMonths !== 'object') {
-                        throw new Error('Format file tidak valid.');
-                    }
-                    openConfirmDialog(
-                        'Pulihkan Data dari Backup?',
-                        'Seluruh catatan saat ini akan digantikan oleh isi file backup yang dipilih.',
-                        () => {
-                            appData = {
-                                months: importedMonths,
-                                wallets: parsed?.data?.wallets || parsed?.wallets || { rekening: 0, ewallet: 0, tunai: 0 },
-                                meta: {
-                                    appName: parsed?.data?.meta?.appName || appData.meta?.appName || 'BukuKas',
-                                    firstUsedAt: parsed?.data?.meta?.firstUsedAt || Date.now(),
-                                    lastBackupDate: Date.now(),
-                                    snoozedUntil: null
-                                }
-                            };
-                            saveToStorage();
-                            loadAndMigrateStorage();
-                            renderAll();
-                            showToast('Data berhasil dipulihkan!', 'success');
-                        }
-                    );
-                } catch (err) {
-                    showToast('File JSON rusak atau formatnya tidak sesuai.', 'error');
-                } finally {
-                    e.target.value = '';
-                }
-            };
-            reader.readAsText(file);
-        }
-
-        function exportTransactionsCSV() {
-            const monthData = ensureMonthData(activeMonth);
-            if (monthData.transactions.length === 0) {
-                showToast('Belum ada transaksi pada bulan ini.', 'info');
-                return;
-            }
-            const catMap = {};
-            monthData.categories.forEach(c => { catMap[c.id] = c.name; });
-
-            const headers = ['Tanggal', 'Jenis', 'Kategori / Sumber', 'Dompet', 'Nominal (Rp)', 'Catatan'];
-            const rows = monthData.transactions
-                .sort((a, b) => a.date.localeCompare(b.date))
-                .map(tx => {
-                    const tipe = tx.type === 'expense' ? 'Pengeluaran' : (tx.type === 'income' ? 'Pemasukan' : 'Transfer');
-                    const kat = tx.type === 'expense'
-                        ? (catMap[tx.categoryId] || 'Lainnya')
-                        : (tx.type === 'income' ? (tx.incomeSource || 'Kiriman Orang Tua') : `${tx.fromWallet} -> ${tx.toWallet}`);
-                    const dompet = WALLETS_META[tx.wallet || 'rekening']?.name || 'Rekening Bank';
-                    const noteSafe = `"${(tx.note || '').replace(/"/g, '""')}"`;
-                    return [tx.date, tipe, `"${kat}"`, `"${dompet}"`, tx.amount, noteSafe].join(',');
-                });
-
-            const safeAppFileName = (appData.meta?.appName || 'BukuKas').replace(/[^a-zA-Z0-9_-]/g, '_');
-            const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `${safeAppFileName}_${activeMonth}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
-            showToast('Laporan CSV berhasil diunduh.', 'success');
-        }
-
-        function confirmLoadSampleStudentData() {
-            openConfirmDialog(
-                'Isi Data Contoh Mahasiswa?',
-                `Bulan ${formatMonthIndo(activeMonth)} akan diisi simulasi kiriman orang tua Rp1.800.000, transfer e-wallet, dan pengeluaran harian mahasiswa.`,
-                () => {
-                    const p = activeMonth;
-                    const today = activeMonth === getCurrentMonthString() ? getTodayDateString() : `${p}-06`;
-                    const yesterday = activeMonth === getCurrentMonthString() ? getYesterdayDateString() : `${p}-05`;
-
-                    appData.months[activeMonth] = {
-                        categories: EXPENSE_CATEGORIES_CATALOG.slice(0, 6).map(c => ({
-                            id: c.id,
-                            name: c.name,
-                            emoji: c.emoji,
-                            limit: c.defaultLimit
-                        })),
-                        transactions: [
-                            { id: 's_1', type: 'income', amount: 1800000, date: `${p}-01`, incomeSource: 'Kiriman Orang Tua', wallet: 'rekening', note: 'Kiriman bulanan dari Ibu', createdAt: 1 },
-                            { id: 's_2', type: 'transfer', amount: 300000, date: `${p}-02`, fromWallet: 'rekening', toWallet: 'ewallet', wallet: 'rekening', note: 'Top up GoPay & ShopeePay', createdAt: 2 },
-                            { id: 's_3', type: 'transfer', amount: 200000, date: `${p}-02`, fromWallet: 'rekening', toWallet: 'tunai', wallet: 'rekening', note: 'Tarik tunai ATM buat jajan', createdAt: 3 },
-                            { id: 's_4', type: 'expense', amount: 450000, date: `${p}-03`, categoryId: 'cat_kos', wallet: 'rekening', note: 'Bayar kos & patungan WiFi', createdAt: 4 },
-                            { id: 's_5', type: 'expense', amount: 200000, date: `${p}-03`, categoryId: 'cat_tabungan', wallet: 'rekening', note: 'Sisihkan dana darurat awal bulan', createdAt: 5 },
-                            { id: 's_6', type: 'expense', amount: 28000, date: yesterday, categoryId: 'cat_kuliah', wallet: 'tunai', note: 'Print makalah & jilid laporan', createdAt: 6 },
-                            { id: 's_7', type: 'expense', amount: 22000, date: yesterday, categoryId: 'cat_hiburan', wallet: 'ewallet', note: 'Kopi susu sambil nugas', createdAt: 7 },
-                            { id: 's_8', type: 'expense', amount: 15000, date: today, categoryId: 'cat_makan', wallet: 'tunai', note: 'Nasi ayam geprek + es teh', createdAt: 8 },
-                            { id: 's_9', type: 'expense', amount: 20000, date: today, categoryId: 'cat_transport', wallet: 'ewallet', note: 'Isi bensin Pertalite', createdAt: 9 }
-                        ]
-                    };
-                    saveToStorage();
-                    renderAll();
-                    showToast('Data contoh mahasiswa berhasil dimuat!', 'success');
-                }
-            );
-        }
-
-        function confirmResetAllData() {
-            openConfirmDialog(
-                'Hapus Semua Data?',
-                'Seluruh transaksi, anggaran, dan saldo dompet akan dihapus permanen.',
-                () => {
-                    const savedName = appData.meta?.appName || 'BukuKas';
-                    appData = {
-                        months: {},
-                        wallets: { rekening: 0, ewallet: 0, tunai: 0 },
-                        meta: { appName: savedName, firstUsedAt: Date.now(), lastBackupDate: null, snoozedUntil: null }
-                    };
-                    saveToStorage();
-                    renderAll();
-                    showToast('Semua data telah dihapus.', 'info');
-                }
-            );
-        }
-
-        // ============================================================================
-        // PWA: SERVICE WORKER, STATUS KONEKSI & INSTAL KE LAYAR UTAMA HP
-        // ============================================================================
-
-        function updateConnectionStatusUI() {
-            const badge = document.getElementById('connectionStatusBadge');
-            const dot = document.getElementById('connectionStatusDot');
-            const text = document.getElementById('connectionStatusText');
-            if (!badge || !dot || !text) return;
-
-            if (navigator.onLine) {
-                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-spendee-light text-spendee-dark shrink-0';
-                dot.className = 'w-1.5 h-1.5 rounded-full bg-spendee';
-                text.textContent = isServiceWorkerActive ? 'Offline Ready' : 'Online';
-            } else {
-                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amberwarn-light text-amberwarn-dark shrink-0';
-                dot.className = 'w-1.5 h-1.5 rounded-full bg-amberwarn';
-                text.textContent = 'Offline';
-            }
-        }
-
-        function registerPwaServiceWorker() {
-            try {
-                const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
-                if ('serviceWorker' in navigator && isHttp) {
-                    navigator.serviceWorker.register('./sw.js')
-                        .then(() => {
-                            isServiceWorkerActive = true;
-                            updateConnectionStatusUI();
-                        })
-                        .catch(() => {});
-                }
-            } catch (e) {}
-        }
-
-        async function handleInstallPwaClick() {
-            if (deferredInstallPrompt) {
-                try {
-                    deferredInstallPrompt.prompt();
-                    const res = await deferredInstallPrompt.userChoice;
-                    if (res.outcome === 'accepted') {
-                        showToast('Aplikasi sedang dipasang ke layar utama!', 'success');
-                        document.getElementById('installPwaBtn')?.classList.add('hidden');
-                    }
-                    deferredInstallPrompt = null;
-                } catch (e) {
-                    openPwaInstallModal();
-                }
-            } else {
-                openPwaInstallModal();
-            }
-        }
-
-        function openPwaInstallModal() {
-            const modal = document.getElementById('pwaInstallModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closePwaInstallModal() {
-            const modal = document.getElementById('pwaInstallModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredInstallPrompt = e;
-            document.getElementById('installPwaBtn')?.classList.remove('hidden');
-        });
-
-        window.addEventListener('appinstalled', () => {
-            deferredInstallPrompt = null;
-            document.getElementById('installPwaBtn')?.classList.add('hidden');
-            showToast('Aplikasi berhasil terpasang di layar utama!', 'success');
-        });
-
-        window.addEventListener('online', () => {
-            updateConnectionStatusUI();
-            showToast('Terhubung kembali ke internet.', 'info');
-        });
-
-        window.addEventListener('offline', () => {
-            updateConnectionStatusUI();
-            showToast('Mode Offline aktif. Catatan tetap aman tersimpan.', 'info');
-        });
-
-        // ============================================================================
-        // INISIALISASI SAAT HALAMAN SIAP
-        // ============================================================================
-        // EKSPOR / IMPOR BACKUP JSON & LAPORAN KEUANGAN CSV LENGKAP
+        // EKSPOR / IMPOR BACKUP JSON & LAPORAN KEUANGAN CSV LENGKAP (4 BAGIAN)
         // ============================================================================
 
         function exportBackupJSON() {
@@ -3556,7 +3220,7 @@
                 const safeAppFileName = (appData.meta?.appName || 'BukuKas').replace(/[^a-zA-Z0-9_-]/g, '_');
                 const payload = {
                     app: appData.meta?.appName || 'BukuKas Mahasiswa',
-                    version: '2.4',
+                    version: '2.5',
                     exportedAt: new Date().toISOString(),
                     data: appData
                 };
@@ -3661,9 +3325,7 @@
 
             const lines = [];
 
-            // ================================================================
             // BAGIAN 1: HEADER & RINGKASAN EKSEKUTIF BULANAN
-            // ================================================================
             lines.push(row([`LAPORAN KEUANGAN BULANAN - ${appTitle.toUpperCase()}`]));
             lines.push(row(['Periode Laporan', periodLabel, '', 'Tanggal Cetak', printedAt]));
             lines.push('');
@@ -3677,9 +3339,7 @@
             lines.push(row(['Total Aktivitas Tercatat', txs.length, 'Jumlah transaksi pemasukan, pengeluaran & transfer']));
             lines.push('');
 
-            // ================================================================
             // BAGIAN 2: REKAPITULASI SALDO MULTI-DOMPET
-            // ================================================================
             const balances = computeWalletBalances();
             lines.push(row(['II. REKAPITULASI SALDO MULTI-DOMPET']));
             lines.push(row(['Nama Dompet', 'Saldo Awal (Rp)', 'Masuk Bulan Ini (Rp)', 'Keluar Bulan Ini (Rp)', 'Saldo Akhir Saat Ini (Rp)']));
@@ -3716,9 +3376,7 @@
             lines.push(row(['TOTAL SELURUH DOMPET', sumInitWallet, sumInWallet, sumOutWallet, sumEndWallet]));
             lines.push('');
 
-            // ================================================================
             // BAGIAN 3: REALISASI ANGGARAN PER KATEGORI
-            // ================================================================
             lines.push(row(['III. REALISASI ANGGARAN PER KATEGORI']));
             lines.push(row(['Pos Anggaran', 'Target Anggaran (Rp)', 'Terpakai (Rp)', 'Sisa Anggaran (Rp)', 'Persentase', 'Status']));
 
@@ -3753,9 +3411,7 @@
             ]));
             lines.push('');
 
-            // ================================================================
             // BAGIAN 4: RINCIAN MUTASI TRANSAKSI HARIAN
-            // ================================================================
             lines.push(row(['IV. RINCIAN MUTASI TRANSAKSI HARIAN']));
             lines.push(row([
                 'No',
@@ -3843,3 +3499,208 @@
             URL.revokeObjectURL(url);
             showToast('Laporan keuangan (.CSV) berhasil diunduh!', 'success');
         }
+
+        function confirmLoadSampleStudentData() {
+            openConfirmDialog(
+                'Isi Data Contoh Mahasiswa?',
+                `Bulan ${formatMonthIndo(activeMonth)} akan diisi simulasi kiriman orang tua Rp1.800.000, transfer e-wallet, dan pengeluaran harian mahasiswa.`,
+                () => {
+                    const p = activeMonth;
+                    const today = activeMonth === getCurrentMonthString() ? getTodayDateString() : `${p}-06`;
+                    const yesterday = activeMonth === getCurrentMonthString() ? getYesterdayDateString() : `${p}-05`;
+
+                    appData.months[activeMonth] = {
+                        categories: EXPENSE_CATEGORIES_CATALOG.slice(0, 6).map(c => ({
+                            id: c.id,
+                            name: c.name,
+                            emoji: c.emoji,
+                            limit: c.defaultLimit
+                        })),
+                        transactions: [
+                            { id: 's_1', type: 'income', amount: 1800000, date: `${p}-01`, incomeSource: 'Kiriman Orang Tua', wallet: 'rekening', note: 'Kiriman bulanan dari Ibu', createdAt: 1 },
+                            { id: 's_2', type: 'transfer', amount: 300000, date: `${p}-02`, fromWallet: 'rekening', toWallet: 'ewallet', wallet: 'rekening', note: 'Top up GoPay & ShopeePay', createdAt: 2 },
+                            { id: 's_3', type: 'transfer', amount: 200000, date: `${p}-02`, fromWallet: 'rekening', toWallet: 'tunai', wallet: 'rekening', note: 'Tarik tunai ATM buat jajan', createdAt: 3 },
+                            { id: 's_4', type: 'expense', amount: 450000, date: `${p}-03`, categoryId: 'cat_kos', wallet: 'rekening', note: 'Bayar kos & patungan WiFi', createdAt: 4 },
+                            { id: 's_5', type: 'expense', amount: 200000, date: `${p}-03`, categoryId: 'cat_tabungan', wallet: 'rekening', note: 'Sisihkan dana darurat awal bulan', createdAt: 5 },
+                            { id: 's_6', type: 'expense', amount: 28000, date: yesterday, categoryId: 'cat_kuliah', wallet: 'tunai', note: 'Print makalah & jilid laporan', createdAt: 6 },
+                            { id: 's_7', type: 'expense', amount: 22000, date: yesterday, categoryId: 'cat_hiburan', wallet: 'ewallet', note: 'Kopi susu sambil nugas', createdAt: 7 },
+                            { id: 's_8', type: 'expense', amount: 15000, date: today, categoryId: 'cat_makan', wallet: 'tunai', note: 'Nasi ayam geprek + es teh', createdAt: 8 },
+                            { id: 's_9', type: 'expense', amount: 20000, date: today, categoryId: 'cat_transport', wallet: 'ewallet', note: 'Isi bensin Pertalite', createdAt: 9 }
+                        ]
+                    };
+                    saveToStorage();
+                    renderAll();
+                    showToast('Data contoh mahasiswa berhasil dimuat!', 'success');
+                }
+            );
+        }
+
+        function confirmResetAllData() {
+            openConfirmDialog(
+                'Hapus Semua Data?',
+                'Seluruh transaksi, anggaran, dan saldo dompet akan dihapus permanen.',
+                () => {
+                    const savedName = appData.meta?.appName || 'BukuKas';
+                    appData = {
+                        months: {},
+                        wallets: { rekening: 0, ewallet: 0, tunai: 0 },
+                        meta: { appName: savedName, firstUsedAt: Date.now(), lastBackupDate: null }
+                    };
+                    saveToStorage();
+                    renderAll();
+                    showToast('Semua data telah dihapus.', 'info');
+                }
+            );
+        }
+
+        // ============================================================================
+        // PWA: SERVICE WORKER, STATUS KONEKSI & INSTAL KE LAYAR UTAMA HP
+        // ============================================================================
+
+        function updateConnectionStatusUI() {
+            const badge = document.getElementById('connectionStatusBadge');
+            const dot = document.getElementById('connectionStatusDot');
+            const text = document.getElementById('connectionStatusText');
+            if (!badge || !dot || !text) return;
+
+            if (navigator.onLine) {
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-spendee-light text-spendee-dark shrink-0';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-spendee';
+                text.textContent = isServiceWorkerActive ? 'Offline Ready' : 'Online';
+            } else {
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amberwarn-light text-amberwarn-dark shrink-0';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amberwarn';
+                text.textContent = 'Offline';
+            }
+        }
+
+        function registerPwaServiceWorker() {
+            try {
+                const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+                if ('serviceWorker' in navigator && isHttp) {
+                    navigator.serviceWorker.register('./sw.js')
+                        .then(() => {
+                            isServiceWorkerActive = true;
+                            updateConnectionStatusUI();
+                        })
+                        .catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        async function handleInstallPwaClick() {
+            if (deferredInstallPrompt) {
+                try {
+                    deferredInstallPrompt.prompt();
+                    const res = await deferredInstallPrompt.userChoice;
+                    if (res.outcome === 'accepted') {
+                        showToast('Aplikasi sedang dipasang ke layar utama!', 'success');
+                        document.getElementById('installPwaBtn')?.classList.add('hidden');
+                    }
+                    deferredInstallPrompt = null;
+                } catch (e) {
+                    openPwaInstallModal();
+                }
+            } else {
+                openPwaInstallModal();
+            }
+        }
+
+        function openPwaInstallModal() {
+            const modal = document.getElementById('pwaInstallModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePwaInstallModal() {
+            const modal = document.getElementById('pwaInstallModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            document.getElementById('installPwaBtn')?.classList.remove('hidden');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            document.getElementById('installPwaBtn')?.classList.add('hidden');
+            showToast('Aplikasi berhasil terpasang di layar utama!', 'success');
+        });
+
+        window.addEventListener('online', () => {
+            updateConnectionStatusUI();
+            showToast('Terhubung kembali ke internet.', 'info');
+        });
+
+        window.addEventListener('offline', () => {
+            updateConnectionStatusUI();
+            showToast('Mode Offline aktif. Catatan tetap aman tersimpan.', 'info');
+        });
+
+        // ============================================================================
+        // INISIALISASI SAAT HALAMAN SIAP
+        // ============================================================================
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAndMigrateStorage();
+            initBudgetEmojiGrid();
+            updateConnectionStatusUI();
+            registerPwaServiceWorker();
+            renderAll();
+
+            // Form & Input Listeners
+            document.getElementById('renameAppModalForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                saveCustomAppName(document.getElementById('modalAppNameInput').value);
+                closeRenameAppModal();
+            });
+
+            document.getElementById('settingsAppNameForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                saveCustomAppName(document.getElementById('settingsAppNameInput').value);
+            });
+
+            document.getElementById('budgetForm').addEventListener('submit', handleBudgetFormSubmit);
+            document.getElementById('walletForm').addEventListener('submit', handleWalletFormSubmit);
+            document.getElementById('quickTxForm').addEventListener('submit', handleQuickTxSubmit);
+            document.getElementById('receiptImageInput').addEventListener('change', handleReceiptImageSelected);
+            document.getElementById('importJsonFileInput').addEventListener('change', handleImportJsonFile);
+
+            document.getElementById('hiddenMonthInput').addEventListener('change', (e) => {
+                if (e.target.value) {
+                    activeMonth = e.target.value;
+                    renderAll();
+                }
+            });
+
+            document.getElementById('timelineSearchInput').addEventListener('input', () => {
+                renderTimelineTab(ensureMonthData(activeMonth));
+            });
+
+            document.getElementById('timelineCategoryFilter').addEventListener('change', () => {
+                renderTimelineTab(ensureMonthData(activeMonth));
+            });
+
+            // Tutup modal/bottom-sheet saat mengetuk area latar belakang
+            document.getElementById('quickTxSheetOverlay').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closeQuickTxSheet();
+            });
+            document.getElementById('budgetModal').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closeBudgetModal();
+            });
+            document.getElementById('walletModal').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closeWalletModal();
+            });
+            document.getElementById('renameAppModal').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closeRenameAppModal();
+            });
+            document.getElementById('pwaInstallModal').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closePwaInstallModal();
+            });
+        });
+    </script>
+</body>
+</html>
