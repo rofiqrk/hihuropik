@@ -1,4 +1,5 @@
-const CACHE_NAME = 'bukukas-mahasiswa-v9-fix-init';
+```javascript
+const CACHE_NAME = 'bukukas-mahasiswa-v10-clean-nav';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -49,3 +50,4 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+```
