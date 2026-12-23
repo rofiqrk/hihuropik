@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -805,18 +806,6 @@
 
         </main>
 
-        <!-- TOMBOL MELAYANG PINDAI STRUK & CATAT SUARA CEPAT (DI ATAS BILAH NAVIGASI BAWAH) -->
-        <div class="fixed bottom-[84px] left-1/2 -translate-x-1/2 w-full max-w-[480px] px-4 flex items-center justify-end gap-2 pointer-events-none z-35">
-            <button type="button" onclick="startReceiptScanFromOutside()" aria-label="Pindai Struk Pembayaran" class="pointer-events-auto inline-flex items-center gap-1.5 pl-3 pr-3.5 py-2.5 rounded-full bg-white hover:bg-slate-50 active:scale-95 text-ink shadow-[0_8px_24px_rgba(15,23,42,0.16)] border border-slate-200/90 transition">
-                <span class="w-6 h-6 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-xs">📷</span>
-                <span class="text-xs font-extrabold tracking-tight">Pindai Struk</span>
-            </button>
-            <button type="button" onclick="startVoiceTransactionFromOutside()" aria-label="Catat Transaksi dengan Suara" class="pointer-events-auto inline-flex items-center gap-1.5 pl-3 pr-3.5 py-2.5 rounded-full bg-ink hover:bg-slate-800 active:scale-95 text-white shadow-[0_8px_24px_rgba(15,23,42,0.28)] border border-slate-700/80 transition">
-                <span class="w-6 h-6 rounded-full bg-spendee text-white flex items-center justify-center text-xs">🎙️</span>
-                <span class="text-xs font-extrabold tracking-tight">Catat Suara</span>
-            </button>
-        </div>
-
         <!-- ====================================================================
              BOTTOM TAB BAR TETAP (4 TAB + TOMBOL '+' BULAT BESAR)
              ==================================================================== -->
@@ -1353,7 +1342,7 @@
                     <div class="spendee-card p-8 text-center">
                         <div class="w-12 h-12 rounded-full bg-spendee-light text-spendee mx-auto flex items-center justify-center text-xl mb-3">🧾</div>
                         <p class="text-sm font-extrabold text-ink">Belum ada transaksi tercatat</p>
-                        <p class="text-xs text-muted mt-1 leading-relaxed">Ketuk tombol <strong>+</strong> hijau, <strong>🎙️ Catat Suara</strong>, atau <strong>📷 Pindai Struk</strong> di bawah untuk mencatat otomatis.</p>
+                        <p class="text-xs text-muted mt-1 leading-relaxed">Ketuk tombol <strong>+</strong> hijau di bawah untuk mencatat transaksi secara manual, lewat suara, atau pindai struk.</p>
                     </div>
                 `;
                 return;
@@ -2021,10 +2010,6 @@
         // FITUR PINDAI STRUK OTOMATIS (CLIENT-SIDE OCR TESSERACT.JS — GRATIS RP0)
         // ============================================================================
 
-        function startReceiptScanFromOutside() {
-            triggerReceiptFilePicker();
-        }
-
         function triggerReceiptFilePicker() {
             const fileInput = document.getElementById('receiptImageInput');
             if (!fileInput) return;
@@ -2435,15 +2420,6 @@
         const VOICE_CASH_KEYWORDS = [
             'tunai', 'cash', 'kes', 'uang tunai', 'uang fisik', 'dompet fisik', 'kantong'
         ];
-
-        function startVoiceTransactionFromOutside() {
-            openQuickTxSheet();
-            const panel = document.getElementById('voiceStatusPanel');
-            if (panel) panel.classList.add('hidden');
-            setTimeout(() => {
-                startVoiceRecognition();
-            }, 180);
-        }
 
         function toggleVoiceRecognition() {
             if (isVoiceListening) {
@@ -3704,3 +3680,4 @@
     </script>
 </body>
 </html>
+```
